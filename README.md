@@ -1,34 +1,7 @@
 # Книга рецептов на Flutter с Supabase
+## Батов Даниил Артемович, ЭФБО-10-23
 
 Мобильное приложение для создания, просмотра, редактирования и удаления рецептов с использованием Flutter и Supabase в качестве backend-решения.
-
-## 📋 Содержание
-
-1. [Описание проекта](#описание-проекта)
-2. [Настройка Supabase](#настройка-supabase)
-3. [Зависимости и инициализация](#зависимости-и-инициализация)
-4. [Структура таблицы и RLS-политики](#структура-таблицы-и-rls-политики)
-5. [Ошибки и их решения](#ошибки-и-их-решения)
-6. [Безопасность: RLS в продакшене](#безопасность-rls-в-продакшене)
-7. [Контрольные вопросы](#контрольные-вопросы)
-
----
-
-## Описание проекта
-
-Приложение "Книга рецептов" позволяет пользователям:
-- Регистрироваться и входить в систему
-- Создавать рецепты с изображениями, ингредиентами и инструкциями
-- Просматривать все рецепты в едином списке
-- Редактировать и удалять свои рецепты
-- Загружать изображения в Supabase Storage
-
-### Технологический стек
-- **Frontend**: Flutter (Dart)
-- **Backend**: Supabase (PostgreSQL, Auth, Storage, Realtime)
-- **State Management**: StreamBuilder с Realtime подписками
-
----
 
 ## Настройка Supabase
 
@@ -36,7 +9,7 @@
 
 1. Перейдите на [supabase.com](https://supabase.com)
 2. Создайте новый проект
-3. Дождитесь завершения инициализации (обычно 2-3 минуты)
+3. Дождитесь завершения инициализации
 
 ### 2. Получение ключей доступа
 
@@ -44,7 +17,6 @@
 
 - **Project URL**: `https://[your-project-ref].supabase.co`
 - **anon/public key**: JWT токен для клиентского доступа
-- **service_role key**: ⚠️ **НЕ ИСПОЛЬЗУЙТЕ на клиенте!** Только для серверных операций
 
 **Пример конфигурации:**
 ```dart
@@ -53,9 +25,6 @@ await Supabase.initialize(
   anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
 );
 ```
-
-⚠️ **Важно**: В продакшене используйте переменные окружения или secure storage для хранения ключей.
-
 ### 3. Настройка Authentication
 
 1. Перейдите в **Authentication → Providers**
@@ -68,7 +37,6 @@ await Supabase.initialize(
 Перейдите в **SQL Editor** и выполните следующий SQL:
 
 ```sql
--- Создание таблицы recipes
 CREATE TABLE recipes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -83,11 +51,9 @@ CREATE TABLE recipes (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Создание индексов для оптимизации запросов
 CREATE INDEX idx_recipes_user_id ON recipes(user_id);
 CREATE INDEX idx_recipes_created_at ON recipes(created_at DESC);
 
--- Функция для автоматического обновления updated_at
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -96,7 +62,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- Триггер для автоматического обновления updated_at
 CREATE TRIGGER update_recipes_updated_at
   BEFORE UPDATE ON recipes
   FOR EACH ROW
@@ -107,7 +72,7 @@ CREATE TRIGGER update_recipes_updated_at
 
 1. Перейдите в **Storage**
 2. Создайте новый bucket `recipe-images`
-3. Настройте политики доступа (см. раздел RLS)
+3. Настройте политики доступа
 
 ---
 
@@ -121,9 +86,9 @@ CREATE TRIGGER update_recipes_updated_at
 dependencies:
   flutter:
     sdk: flutter
-  supabase_flutter: ^2.1.1  # Основной пакет для работы с Supabase
-  image_picker: ^1.0.4      # Выбор изображений из галереи
-  cached_network_image: ^3.3.0  # Кэширование загруженных изображений
+  supabase_flutter: ^2.1.1 
+  image_picker: ^1.0.4     
+  cached_network_image: ^3.3.0 
 ```
 
 ### Инициализация Supabase
@@ -155,18 +120,18 @@ void main() async {
 
 ```
 lib/
-├── main.dart                 # Точка входа, инициализация Supabase
-├── app.dart                  # Корневой виджет приложения, AuthGate
+├── main.dart                 
+├── app.dart           
 ├── models/
-│   └── recipe.dart           # Модель данных рецепта
+│   └── recipe.dart         
 ├── services/
-│   └── recipe_service.dart   # Сервис для работы с API (CRUD, Storage)
+│   └── recipe_service.dart  
 ├── screens/
-│   ├── auth_screen.dart      # Экран входа/регистрации
-│   ├── recipes_screen.dart   # Список всех рецептов
-│   └── recipe_edit_screen.dart  # Создание/редактирование рецепта
+│   ├── auth_screen.dart    
+│   ├── recipes_screen.dart  
+│   └── recipe_edit_screen.dart 
 └── widgets/
-    └── recipe_image.dart     # Виджет для отображения изображений
+    └── recipe_image.dart   
 ```
 
 ---
@@ -189,17 +154,14 @@ lib/
 | `created_at` | TIMESTAMPTZ | Дата создания | NOT NULL, DEFAULT NOW() |
 | `updated_at` | TIMESTAMPTZ | Дата обновления | NOT NULL, DEFAULT NOW() |
 
-### RLS (Row Level Security) политики
-
-⚠️ **Важно**: RLS должен быть включен для всех таблиц, к которым есть клиентский доступ!
-
+### RLS политики
 #### 1. Включение RLS
 
 ```sql
 ALTER TABLE recipes ENABLE ROW LEVEL SECURITY;
 ```
 
-#### 2. Политика SELECT (чтение)
+#### 2. Политика SELECT
 
 **Все пользователи могут читать все рецепты:**
 ```sql
@@ -209,7 +171,7 @@ FOR SELECT
 USING (true);
 ```
 
-**Альтернатива для продакшена (только аутентифицированные):**
+**Альтернатива для продакшена:**
 ```sql
 CREATE POLICY "Authenticated users can view recipes"
 ON recipes
@@ -218,7 +180,7 @@ TO authenticated
 USING (true);
 ```
 
-#### 3. Политика INSERT (создание)
+#### 3. Политика INSERT
 
 **Только аутентифицированные пользователи могут создавать рецепты:**
 ```sql
@@ -229,7 +191,7 @@ TO authenticated
 WITH CHECK (auth.uid() = user_id);
 ```
 
-#### 4. Политика UPDATE (обновление)
+#### 4. Политика UPDATE
 
 **Пользователи могут обновлять только свои рецепты:**
 ```sql
@@ -241,7 +203,7 @@ USING (auth.uid() = user_id)
 WITH CHECK (auth.uid() = user_id);
 ```
 
-#### 5. Политика DELETE (удаление)
+#### 5. Политика DELETE
 
 **Пользователи могут удалять только свои рецепты:**
 ```sql
@@ -281,94 +243,6 @@ USING (
   (storage.foldername(name))[1] = auth.uid()::text
 );
 ```
-
----
-
-## Ошибки и их решения
-
-### 1. Ошибка инициализации: неправильный URL
-
-**Проблема:**
-```dart
-// ❌ Неправильно - используется PostgreSQL connection string
-url: 'postgresql://postgres:password@db.xxx.supabase.co:5432/postgres'
-```
-
-**Решение:**
-```dart
-// ✅ Правильно - используется HTTPS API URL
-url: 'https://xxx.supabase.co'
-```
-
-### 2. Ошибка 400 при загрузке изображений
-
-**Проблема:**
-```
-HTTP request failed, statusCode: 400
-/storage/v1/object/public/recipe-images/...
-```
-
-**Причина:** Bucket не публичный или используется неправильный метод получения URL.
-
-**Решение:**
-- Использовать `createSignedUrl()` вместо `getPublicUrl()` для приватных bucket'ов
-- Или настроить bucket как публичный в настройках Storage
-
-```dart
-// Получение signed URL (работает для всех bucket'ов)
-final signedUrl = await _supabase.storage
-    .from('recipe-images')
-    .createSignedUrl(fileName, 60 * 60 * 24 * 365); // 1 год
-```
-
-### 3. Ошибка при использовании stream() без primaryKey
-
-**Проблема:**
-```dart
-// ❌ Может вызвать ошибки
-.stream()
-```
-
-**Решение:**
-```dart
-// ✅ Всегда указывайте primaryKey
-.stream(primaryKey: ['id'])
-```
-
-**Объяснение:** `primaryKey` необходим для отслеживания изменений в Realtime. Без него Supabase не может определить, какие строки изменились.
-
-### 4. Ошибка "Undefined name 'Supabase'"
-
-**Проблема:** Отсутствует импорт.
-
-**Решение:**
-```dart
-import 'package:supabase_flutter/supabase_flutter.dart';
-```
-
-### 5. Ошибка при создании рецепта с пустым ID
-
-**Проблема:** Передача пустой строки как ID вызывает ошибку.
-
-**Решение:**
-```dart
-final json = recipe.toJson();
-if (json['id'] == null || json['id'] == '') {
-  json.remove('id'); // Удаляем, чтобы Supabase сгенерировал UUID
-}
-```
-
-### 6. Приложение зависает на черном экране
-
-**Причины:**
-- Неправильный URL Supabase
-- Ошибка инициализации не обрабатывается
-- Проблемы с проверкой состояния аутентификации
-
-**Решение:**
-- Добавить try-catch при инициализации
-- Добавить индикатор загрузки при проверке auth состояния
-- Проверить разрешения в AndroidManifest.xml (INTERNET, ACCESS_NETWORK_STATE)
 
 ---
 
@@ -491,414 +365,56 @@ await Supabase.initialize(
 
 ---
 
-## Контрольные вопросы
-
-### 1. Зачем в stream() указывать primaryKey и что произойдёт, если его не задать?
-
-**Ответ:**
-
-`primaryKey` в методе `stream()` необходим для работы Realtime подписки Supabase. Он указывает, какое поле (или набор полей) является уникальным идентификатором строки.
-
-**Что произойдет без primaryKey:**
-- Supabase не сможет отслеживать изменения отдельных строк
-- Realtime события могут работать некорректно
-- При обновлении данных может произойти дублирование или потеря записей в потоке
-- Производительность может снизиться из-за неоптимальной синхронизации
-
-**Пример:**
-```dart
-// ✅ Правильно
-.stream(primaryKey: ['id'])
-
-// ❌ Неправильно - может вызвать ошибки
-.stream()
-```
-
-**Техническое объяснение:** Supabase использует `primaryKey` для создания уникального идентификатора каждой строки в Realtime канале. При изменении данных Supabase отправляет событие с информацией об измененной строке, используя primaryKey для идентификации.
-
----
-
-### 2. Чем stream() (Realtime) отличается от обычного select()? Когда использовать каждый из подходов?
-
-**Ответ:**
-
-| Аспект | `select()` | `stream()` (Realtime) |
-|--------|-----------|----------------------|
-| **Тип запроса** | Одноразовый запрос | Подписка на изменения |
-| **Обновление данных** | Требует ручного обновления | Автоматическое обновление |
-| **Производительность** | Низкое потребление ресурсов | Постоянное соединение |
-| **Использование** | Статические данные | Динамические данные |
-| **Сетевой трафик** | Минимальный | Постоянный |
-
-**Когда использовать `select()`:**
-- Одноразовая загрузка данных
-- Данные редко изменяются
-- Нет необходимости в реальном времени
-- Профили пользователей, настройки
-- Статистика, отчеты
-
-**Когда использовать `stream()`:**
-- Необходимость отображения актуальных данных в реальном времени
-- Совместная работа нескольких пользователей
-- Чат, комментарии, лайки
-- Список элементов, которые могут изменяться другими пользователями
-- Дашборды с живыми данными
-
-**Пример использования stream():**
-```dart
-// Автоматическое обновление списка рецептов
-StreamBuilder<List<Recipe>>(
-  stream: RecipeService.getRecipesStream(),
-  builder: (context, snapshot) {
-    // Автоматически обновляется при изменении данных в БД
-  },
-)
-```
-
-**Пример использования select():**
-```dart
-// Одноразовая загрузка данных
-final recipes = await _supabase
-    .from('recipes')
-    .select()
-    .order('created_at', ascending: false);
-```
-
----
-
-### 3. Что такое RLS и почему в Supabase она обязательна для клиентского доступа к БД?
-
-**Ответ:**
-
-**RLS (Row Level Security)** — это механизм безопасности на уровне строк в PostgreSQL, который позволяет контролировать доступ к данным на основе политик безопасности.
-
-**Почему RLS обязателен в Supabase:**
-
-1. **Безопасность по умолчанию**: Supabase предоставляет прямой доступ к базе данных через REST API. Без RLS любой пользователь с anon key мог бы читать/изменять все данные.
-
-2. **Защита от SQL-инъекций**: RLS работает на уровне базы данных, защищая от ошибок в клиентском коде.
-
-3. **Гранулярный контроль доступа**: Можно настроить доступ на уровне отдельных строк, а не всей таблицы.
-
-4. **Соответствие best practices**: RLS следует принципу "least privilege" — пользователи получают доступ только к необходимым данным.
-
-**Что происходит без RLS:**
-```sql
--- ❌ Без RLS - доступ ко всем данным
-SELECT * FROM recipes; -- Любой может видеть все рецепты
-DELETE FROM recipes; -- Любой может удалить все рецепты
-```
-
-**С RLS:**
-```sql
--- ✅ С RLS - доступ только согласно политикам
--- Пользователь видит только свои рецепты или все (в зависимости от политики)
--- Пользователь может удалять только свои рецепты
-```
-
-**Пример политики:**
-```sql
-CREATE POLICY "Users can only see their recipes"
-ON recipes
-FOR SELECT
-TO authenticated
-USING (auth.uid() = user_id);
-```
-
----
-
-### 4. Как связаны auth.uid() и поле user_id в таблице? Зачем политики WITH CHECK?
-
-**Ответ:**
-
-**Связь auth.uid() и user_id:**
-
-- `auth.uid()` — это функция Supabase, которая возвращает UUID текущего аутентифицированного пользователя из таблицы `auth.users`
-- `user_id` — это поле в таблице `recipes`, которое хранит UUID пользователя-владельца рецепта
-- Связь устанавливается через внешний ключ: `user_id UUID REFERENCES auth.users(id)`
-
-**Пример:**
-```sql
--- При создании рецепта
-INSERT INTO recipes (user_id, title, ...)
-VALUES (auth.uid(), 'Борщ', ...);
--- auth.uid() автоматически подставит ID текущего пользователя
-```
-
-**Политики USING vs WITH CHECK:**
-
-| Тип | Когда проверяется | Для чего используется |
-|-----|------------------|----------------------|
-| **USING** | При чтении данных (SELECT) | Определяет, какие строки пользователь может видеть |
-| **WITH CHECK** | При записи данных (INSERT/UPDATE) | Определяет, какие данные пользователь может создавать/изменять |
-
-**Пример политики с USING и WITH CHECK:**
-```sql
-CREATE POLICY "Users can manage their own recipes"
-ON recipes
-FOR ALL  -- Для всех операций
-TO authenticated
-USING (auth.uid() = user_id)  -- Может видеть только свои рецепты
-WITH CHECK (auth.uid() = user_id);  -- Может создавать/изменять только свои рецепты
-```
-
-**Зачем нужен WITH CHECK:**
-
-1. **Защита от подмены user_id**: Без WITH CHECK пользователь мог бы создать рецепт с user_id другого пользователя:
-   ```sql
-   -- ❌ Без WITH CHECK - пользователь может указать чужой user_id
-   INSERT INTO recipes (user_id, title) 
-   VALUES ('чужой-uuid', 'Мой рецепт');
-   ```
-
-2. **Валидация при UPDATE**: WITH CHECK проверяет, что после обновления данные все еще соответствуют политике:
-   ```sql
-   -- ❌ Без WITH CHECK - пользователь может изменить user_id на чужой
-   UPDATE recipes SET user_id = 'чужой-uuid' WHERE id = 'мой-рецепт';
-   ```
-
-3. **Целостность данных**: Гарантирует, что user_id всегда соответствует текущему пользователю.
-
-**Практический пример:**
-```sql
--- Политика для UPDATE
-CREATE POLICY "Users can update their own recipes"
-ON recipes
-FOR UPDATE
-TO authenticated
-USING (auth.uid() = user_id)  -- Может обновлять только свои рецепты
-WITH CHECK (auth.uid() = user_id);  -- После обновления user_id должен остаться тем же
-```
-
----
-
-### 5. Как бы вы реализовали пагинацию и поиск по заголовку без перегрузки Realtime-канала?
-
-**Ответ:**
-
-**Проблема:** Realtime подписки не поддерживают пагинацию и фильтрацию напрямую. При большом количестве данных это может перегрузить канал.
-
-**Решение 1: Гибридный подход (рекомендуется)**
-
-Использовать `select()` для начальной загрузки и поиска, `stream()` только для обновлений конкретных записей:
-
-```dart
-class RecipeService {
-  // Поиск и пагинация через select()
-  static Future<List<Recipe>> searchRecipes({
-    String? query,
-    int limit = 20,
-    int offset = 0,
-  }) async {
-    var request = _supabase
-        .from('recipes')
-        .select()
-        .order('created_at', ascending: false)
-        .range(offset, offset + limit - 1);
-    
-    if (query != null && query.isNotEmpty) {
-      request = request.ilike('title', '%$query%');
-    }
-    
-    final response = await request;
-    return response.map((map) => Recipe.fromJson(map)).toList();
-  }
-  
-  // Realtime только для отслеживания изменений конкретных записей
-  static Stream<Recipe?> watchRecipe(String recipeId) {
-    return _supabase
-        .from('recipes')
-        .stream(primaryKey: ['id'])
-        .eq('id', recipeId)
-        .map((maps) => maps.isEmpty ? null : Recipe.fromJson(maps.first));
-  }
-}
-```
-
-**Решение 2: Виртуальный список с кэшированием**
-
-```dart
-class RecipesScreen extends StatefulWidget {
-  @override
-  _RecipesScreenState createState() => _RecipesScreenState();
-}
-
-class _RecipesScreenState extends State<RecipesScreen> {
-  final ScrollController _scrollController = ScrollController();
-  List<Recipe> _recipes = [];
-  bool _isLoading = false;
-  bool _hasMore = true;
-  int _offset = 0;
-  String? _searchQuery;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadRecipes();
-    _scrollController.addListener(_onScroll);
-  }
-
-  Future<void> _loadRecipes({bool refresh = false}) async {
-    if (_isLoading) return;
-    
-    setState(() => _isLoading = true);
-    
-    if (refresh) {
-      _offset = 0;
-      _recipes.clear();
-    }
-    
-    try {
-      final newRecipes = await RecipeService.searchRecipes(
-        query: _searchQuery,
-        limit: 20,
-        offset: _offset,
-      );
-      
-      setState(() {
-        _recipes.addAll(newRecipes);
-        _offset += newRecipes.length;
-        _hasMore = newRecipes.length == 20;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  void _onScroll() {
-    if (_scrollController.position.pixels >= 
-        _scrollController.position.maxScrollExtent * 0.9) {
-      if (_hasMore && !_isLoading) {
-        _loadRecipes();
-      }
-    }
-  }
-
-  void _onSearch(String query) {
-    setState(() => _searchQuery = query.isEmpty ? null : query);
-    _loadRecipes(refresh: true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          onChanged: _onSearch,
-          decoration: InputDecoration(
-            hintText: 'Поиск рецептов...',
-            border: InputBorder.none,
-          ),
-        ),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => _loadRecipes(refresh: true),
-        child: ListView.builder(
-          controller: _scrollController,
-          itemCount: _recipes.length + (_hasMore ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index == _recipes.length) {
-              return Center(child: CircularProgressIndicator());
-            }
-            return RecipeCard(recipe: _recipes[index]);
-          },
-        ),
-      ),
-    );
-  }
-}
-```
-
-**Решение 3: Debounce для поиска**
-
-```dart
-import 'dart:async';
-
-class _RecipesScreenState extends State<RecipesScreen> {
-  Timer? _debounceTimer;
-  
-  void _onSearchChanged(String query) {
-    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-    
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      _searchQuery = query.isEmpty ? null : query;
-      _loadRecipes(refresh: true);
-    });
-  }
-}
-```
-
-**Решение 4: Индексы для оптимизации поиска**
-
-```sql
--- Создание индекса для быстрого поиска по title
-CREATE INDEX idx_recipes_title_search ON recipes 
-USING gin(to_tsvector('russian', title));
-
--- Или простой индекс для ILIKE
-CREATE INDEX idx_recipes_title_ilike ON recipes (title text_pattern_ops);
-```
-
-**Итоговые рекомендации:**
-
-1. ✅ Используйте `select()` с пагинацией для начальной загрузки и поиска
-2. ✅ Используйте `stream()` только для отслеживания изменений конкретных записей
-3. ✅ Реализуйте debounce для поиска (500-1000ms)
-4. ✅ Кэшируйте результаты на клиенте
-5. ✅ Используйте индексы в БД для оптимизации поиска
-6. ✅ Ограничивайте размер страницы (20-50 записей)
-7. ✅ Используйте виртуальную прокрутку для больших списков
-
----
-
-## 📸 Скриншоты (требуется добавить)
-
-Для завершения отчета необходимо добавить следующие скриншоты:
-
 1. **Настройки Supabase:**
-   - Dashboard → Database → таблица `recipes`
-   - Список Policies с включенным RLS
-   - Storage → bucket `recipe-images`
+<img width="1445" height="887" alt="image" src="https://github.com/user-attachments/assets/c5d64804-bb5d-4adc-98c9-dbdc7823b01e" />
+
+<img width="1557" height="797" alt="image" src="https://github.com/user-attachments/assets/94914b4c-8eb3-4e3e-91c5-c9c5072c9bdd" />
+
+<img width="1805" height="878" alt="image" src="https://github.com/user-attachments/assets/e7b7d090-aafc-452c-86aa-d39b70d2dc4e" />
+
 
 2. **Экран входа:**
-   - Пустая форма входа
-   - Форма регистрации
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/33363863-2862-4612-a880-924cdb9217ba" />
+
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/b7cbccbb-2c6f-4b6b-b707-176f25c15627" />
+
+
+<img width="1592" height="386" alt="image" src="https://github.com/user-attachments/assets/69bbcf7a-515c-422e-a56f-fca2d1c390b6" />
+
 
 3. **Экран со списком рецептов:**
-   - Пустой список (нет рецептов)
-   - Список с данными (несколько рецептов)
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/c2ec12b1-660a-4e93-a175-2673ff471462" />
+
 
 4. **Добавление рецепта:**
-   - Форма создания
-   - Рецепт появился в списке
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/67c3b654-83c0-4efd-b967-aa3e50ef962e" />
+
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/ce057dc6-b750-45ff-86d4-f7ae37c1b395" />
+
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/9e8362ce-aeba-48fb-b1bd-bce15ddc47e2" />
+
 
 5. **Редактирование:**
-   - Форма редактирования
-   - Изменения сохранены
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/6b1ccf3b-2a54-4ce0-a7a4-b428bf2fc447" />
+
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/092aa41b-d63a-47c0-b00c-d9aef6c1e46a" />
+
 
 6. **Удаление:**
-   - Диалог подтверждения
-   - Рецепт удален из списка
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/66b9f7b4-637e-45e7-b718-21a17f13a575" />
+
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/74f40f02-0a00-49f2-a1a1-bc3ce6ec1265" />
+
+<img width="576" height="1280" alt="image" src="https://github.com/user-attachments/assets/94a3a5df-1dbe-4cc0-8929-dd2777d1b021" />
+
 
 ---
 
-## 🚀 Запуск проекта
+## Запуск проекта
 
 1. Клонируйте репозиторий
 2. Установите зависимости: `flutter pub get`
-3. Настройте Supabase (см. раздел "Настройка Supabase")
+3. Настройте Supabase
 4. Обновите ключи в `lib/main.dart`
 5. Запустите приложение: `flutter run`
 
----
-
-## 📝 Лицензия
-
-Этот проект создан в образовательных целях.
-
----
-
-## 👤 Автор
-
-Проект выполнен в рамках изучения Flutter и Supabase.
